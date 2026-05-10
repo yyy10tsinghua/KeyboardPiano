@@ -1,7 +1,8 @@
-import { ChangeEvent, useCallback, useEffect, useMemo, useRef } from 'react';
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Keyboard,
   Library,
   Music,
   Play,
@@ -16,14 +17,12 @@ import { audioController } from './audio/AudioController';
 import { ModeSelector } from './components/ModeSelector';
 import { NoteDisplay } from './components/NoteDisplay';
 import { PianoKeyboard } from './components/PianoKeyboard';
-import { DEFAULT_KEY_BINDINGS, KEY_ROWS, NOTE_OPTIONS } from './constants/notes';
+import { DEFAULT_KEY_BINDINGS, KEY_DEFINITIONS, KEY_ROWS, NOTE_OPTIONS, PLAYABLE_KEY_CODES } from './constants/notes';
 import { getSongDuration, PRESET_SONGS } from './constants/songs';
 import { parseMidiFile } from './lib/midiParser';
 import { cn } from './lib/utils';
 import { useGameStore } from './store/gameStore';
 import { ImportValidation, Song } from './types';
-
-const blockedKeys = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'Tab', 'Escape']);
 
 const formatDuration = (seconds: number) => {
   const safeSeconds = Math.max(0, Math.round(seconds));
@@ -41,21 +40,16 @@ const formatDifficulty = (difficulty: Song['difficulty']) => {
 const isEditableTarget = (event: KeyboardEvent) => {
   const { target } = event;
   if (!(target instanceof HTMLElement)) return false;
-  if (['INPUT', 'TEXTAREA'].includes(target.tagName) || target.isContentEditable) return true;
-  if (target.tagName === 'SELECT') {
-    return ['Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key);
-  }
+  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return true;
   return target.tagName === 'BUTTON' && (event.key === 'Enter' || event.key === ' ');
 };
 
-const getKeyboardKey = (event: KeyboardEvent) => {
-  if (event.key.length !== 1) return '';
-  return event.key.toLowerCase();
+const getKeyboardCode = (event: KeyboardEvent) => {
+  return PLAYABLE_KEY_CODES.has(event.code) ? event.code : '';
 };
 
 const isPlayableKeyboardEvent = (event: KeyboardEvent) => {
-  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
-  if (blockedKeys.has(event.key) || /^F\d{1,2}$/.test(event.key)) return false;
+  if (event.repeat || !getKeyboardCode(event)) return false;
   return !isEditableTarget(event);
 };
 
@@ -136,6 +130,9 @@ function App() {
   const currentSongRef = useRef<Song | null>(null);
   const currentEventIndexRef = useRef(0);
   const keyBindingsRef = useRef(DEFAULT_KEY_BINDINGS);
+  const [backgroundEnabled, setBackgroundEnabled] = useState(false);
+  const [backgroundAvailable, setBackgroundAvailable] = useState(Boolean(window.keyMuse));
+  const [backgroundError, setBackgroundError] = useState('');
 
   const {
     mode,
@@ -229,24 +226,34 @@ function App() {
     pressKey(key);
   }, [pressKey, setLastPlayedNotes]);
 
+  const handlePhysicalKeyDown = useCallback((code: string) => {
+    if (!PLAYABLE_KEY_CODES.has(code)) return;
+
+    const visualKeyIsMapped = Boolean(keyBindingsRef.current[code]);
+
+    if (mode === 'guided') {
+      playGuidedStep(code, visualKeyIsMapped ? code : undefined);
+    } else if (visualKeyIsMapped) {
+      playProfessionalKey(code, code);
+    }
+  }, [mode, playGuidedStep, playProfessionalKey]);
+
+  const handlePhysicalKeyUp = useCallback((code: string) => {
+    if (!PLAYABLE_KEY_CODES.has(code)) return;
+    stopToken(code, code);
+  }, [stopToken]);
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!isPlayableKeyboardEvent(event)) return;
-      if (event.code === 'Space') event.preventDefault();
+      event.preventDefault();
 
-      const visualKey = getKeyboardKey(event);
-      const visualKeyIsMapped = Boolean(visualKey && keyBindingsRef.current[visualKey]);
-
-      if (mode === 'guided') {
-        playGuidedStep(event.code, visualKeyIsMapped ? visualKey : undefined);
-      } else if (visualKeyIsMapped) {
-        playProfessionalKey(event.code, visualKey);
-      }
+      handlePhysicalKeyDown(getKeyboardCode(event));
     };
 
     const handleKeyUp = (event: KeyboardEvent) => {
-      const visualKey = getKeyboardKey(event);
-      stopToken(event.code, visualKey || undefined);
+      const code = getKeyboardCode(event);
+      if (code) handlePhysicalKeyUp(code);
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -256,7 +263,39 @@ function App() {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
     };
-  }, [mode, playGuidedStep, playProfessionalKey, stopToken]);
+  }, [handlePhysicalKeyDown, handlePhysicalKeyUp]);
+
+  useEffect(() => {
+    if (!window.keyMuse) {
+      setBackgroundAvailable(false);
+      return undefined;
+    }
+
+    const applyStatus = (status: KeyMuseBackgroundStatus) => {
+      setBackgroundEnabled(status.enabled);
+      setBackgroundAvailable(status.available);
+      setBackgroundError(status.error ?? '');
+    };
+
+    window.keyMuse.getBackgroundListening().then(applyStatus).catch((error) => {
+      setBackgroundAvailable(false);
+      setBackgroundError(error instanceof Error ? error.message : '无法读取后台监听状态。');
+    });
+
+    const removeStatusListener = window.keyMuse.onBackgroundStatus(applyStatus);
+    const removeKeyListener = window.keyMuse.onGlobalKeyEvent((event) => {
+      if (event.state === 'DOWN') {
+        handlePhysicalKeyDown(event.code);
+      } else {
+        handlePhysicalKeyUp(event.code);
+      }
+    });
+
+    return () => {
+      removeStatusListener();
+      removeKeyListener();
+    };
+  }, [handlePhysicalKeyDown, handlePhysicalKeyUp]);
 
   const handleVirtualPress = (key: string) => {
     const token = `virtual-${key}`;
@@ -300,6 +339,28 @@ function App() {
     event.target.value = '';
   };
 
+  const handleToggleBackground = async () => {
+    if (!window.keyMuse) {
+      setBackgroundAvailable(false);
+      setBackgroundError('后台演奏需要在桌面版中使用。');
+      return;
+    }
+
+    const nextEnabled = !backgroundEnabled;
+    setBackgroundError('');
+
+    try {
+      const status = await window.keyMuse.setBackgroundListening(nextEnabled);
+      setBackgroundEnabled(status.enabled);
+      setBackgroundAvailable(status.available);
+      setBackgroundError(status.error ?? '');
+    } catch (error) {
+      setBackgroundEnabled(false);
+      setBackgroundAvailable(false);
+      setBackgroundError(error instanceof Error ? error.message : '无法切换后台演奏。');
+    }
+  };
+
   const currentDuration = formatDuration(getSongDuration(selectedSong));
   const progressText = `${Math.min(currentEventIndex + 1, selectedSong.events.length)} / ${selectedSong.events.length}`;
 
@@ -326,6 +387,21 @@ function App() {
             >
               <RotateCcw className="h-4 w-4" />
               重置
+            </button>
+            <button
+              type="button"
+              title="后台演奏"
+              disabled={!backgroundAvailable}
+              onClick={handleToggleBackground}
+              className={cn(
+                'flex h-9 items-center gap-2 rounded-lg border px-3 text-sm transition disabled:cursor-not-allowed disabled:opacity-45',
+                backgroundEnabled
+                  ? 'border-amber-200/50 bg-amber-200 text-slate-950 shadow-[0_0_18px_rgba(252,211,77,0.2)]'
+                  : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.07]',
+              )}
+            >
+              <Keyboard className="h-4 w-4" />
+              {backgroundEnabled ? '后台开启' : '后台演奏'}
             </button>
             <input ref={fileInputRef} type="file" accept=".mid,.midi,audio/midi" className="hidden" onChange={handleImport} />
             <button
@@ -400,6 +476,11 @@ function App() {
               total={selectedSong.events.length}
             />
 
+            <div className="flex items-center justify-between text-xs text-slate-500">
+              <span>主键盘区</span>
+              <span>{KEY_DEFINITIONS.length} 键</span>
+            </div>
+
             <PianoKeyboard
               keyBindings={keyBindings}
               pressedKeys={pressedKeys}
@@ -409,6 +490,38 @@ function App() {
           </section>
 
           <aside className="min-h-0 space-y-4 overflow-y-auto rounded-lg border border-white/10 bg-slate-950/72 p-4">
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                  <Keyboard className="h-4 w-4 text-teal-200" />
+                  后台演奏
+                </div>
+                <span className={cn(
+                  'rounded border px-2 py-0.5 text-xs',
+                  backgroundEnabled
+                    ? 'border-amber-200/40 text-amber-100'
+                    : 'border-white/10 text-slate-500',
+                )}
+                >
+                  {backgroundEnabled ? '运行中' : '关闭'}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={!backgroundAvailable}
+                onClick={handleToggleBackground}
+                className={cn(
+                  'flex h-10 w-full items-center justify-center rounded-lg border text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-45',
+                  backgroundEnabled
+                    ? 'border-amber-200/40 bg-amber-200 text-slate-950'
+                    : 'border-white/10 bg-white/[0.04] text-slate-200 hover:border-white/25 hover:bg-white/[0.07]',
+                )}
+              >
+                {backgroundEnabled ? '停止后台监听' : '开启后台监听'}
+              </button>
+              {backgroundError && <div className="rounded-lg border border-rose-300/20 bg-rose-300/[0.08] px-3 py-2 text-xs text-rose-100">{backgroundError}</div>}
+            </section>
+
             <section className="space-y-4">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
                 <Settings2 className="h-4 w-4 text-amber-200" />
@@ -461,21 +574,24 @@ function App() {
                 </button>
               </div>
 
-              <div className="space-y-2">
+              <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
                 {KEY_ROWS.map((row) => (
-                  <div key={row.id} className="grid gap-2" style={{ gridTemplateColumns: `repeat(${row.keys.length}, minmax(0, 1fr))` }}>
-                    {row.keys.map((key) => (
-                      <label key={key} className="min-w-0 rounded-md border border-white/10 bg-white/[0.035] p-1">
-                        <span className="block text-center text-[10px] font-semibold uppercase text-slate-500">{key}</span>
-                        <select
-                          value={keyBindings[key] ?? DEFAULT_KEY_BINDINGS[key]}
-                          onChange={(event) => setKeyBinding(key, event.target.value)}
-                          className="mt-1 h-7 w-full rounded border border-white/10 bg-slate-900 px-1 text-[11px] text-slate-100 outline-none focus:border-amber-200"
-                        >
-                          {NOTE_OPTIONS.map((note) => <option key={note} value={note}>{note}</option>)}
-                        </select>
-                      </label>
-                    ))}
+                  <div key={row.id} className="space-y-2">
+                    <div className="text-[10px] font-semibold uppercase tracking-normal text-slate-500">{row.id}</div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {row.keys.map((definition) => (
+                        <label key={definition.key} className="min-w-0 rounded-md border border-white/10 bg-white/[0.035] p-2">
+                          <span className="block truncate text-[10px] font-semibold uppercase text-slate-500">{definition.label}</span>
+                          <select
+                            value={keyBindings[definition.key] ?? DEFAULT_KEY_BINDINGS[definition.key]}
+                            onChange={(event) => setKeyBinding(definition.key, event.target.value)}
+                            className="mt-1 h-7 w-full rounded border border-white/10 bg-slate-900 px-1 text-[11px] text-slate-100 outline-none focus:border-amber-200"
+                          >
+                            {NOTE_OPTIONS.map((note) => <option key={note} value={note}>{note}</option>)}
+                          </select>
+                        </label>
+                      ))}
+                    </div>
                   </div>
                 ))}
               </div>

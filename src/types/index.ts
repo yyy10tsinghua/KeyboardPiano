@@ -2,7 +2,7 @@ export type Difficulty = 'easy' | 'medium' | 'hard';
 export type PlayMode = 'guided' | 'professional';
 export type SongSource = 'preset' | 'imported';
 export type SynthType = 'piano' | 'sine' | 'triangle' | 'square' | 'sawtooth';
-export type KeyboardRow = 'top' | 'home' | 'bottom';
+export type KeyboardRow = 'number' | 'top' | 'home' | 'bottom' | 'space';
 
 export interface Note {
   name: string;
@@ -56,6 +56,7 @@ export interface KeyBindingDefinition {
   label: string;
   row: KeyboardRow;
   note: string;
+  width?: number;
 }
 
 export interface GameState {

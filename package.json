@@ -19,6 +19,7 @@
     "clsx": "^2.1.1",
     "framer-motion": "^11.18.2",
     "lucide-react": "^0.511.0",
+    "node-global-key-listener": "^0.3.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tailwind-merge": "^3.4.0",
@@ -54,7 +55,14 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "node_modules/node-global-key-listener/**/*",
+      "!node_modules/node-global-key-listener/bin/MacKeyServer",
+      "!node_modules/node-global-key-listener/bin/X11KeyServer",
+      "node_modules/sudo-prompt/**/*",
       "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/node-global-key-listener/bin/WinKeyServer.exe"
     ],
     "asar": true,
     "win": {

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { DEFAULT_KEY_BINDINGS } from '../constants/notes';
+import { DEFAULT_KEY_BINDINGS, migrateLegacyKeyBindings } from '../constants/notes';
 import { PRESET_SONGS } from '../constants/songs';
 import { GameState, ImportValidation, PlayMode, Song, SynthType } from '../types';
 
@@ -52,12 +52,12 @@ export const useGameStore = create<GameStore>()(
       restartSong: () => set({ currentEventIndex: 0, lastPlayedNotes: [], pressedKeys: new Set() }),
       pressKey: (key) => set((state) => {
         const pressedKeys = new Set(state.pressedKeys);
-        pressedKeys.add(key.toLowerCase());
+        pressedKeys.add(key);
         return { pressedKeys };
       }),
       releaseKey: (key) => set((state) => {
         const pressedKeys = new Set(state.pressedKeys);
-        pressedKeys.delete(key.toLowerCase());
+        pressedKeys.delete(key);
         return { pressedKeys };
       }),
       clearPressedKeys: () => set({ pressedKeys: new Set() }),
@@ -71,7 +71,7 @@ export const useGameStore = create<GameStore>()(
         return { importedSongs, currentSong, currentEventIndex: 0 };
       }),
       setKeyBinding: (key, note) => set((state) => ({
-        keyBindings: { ...state.keyBindings, [key.toLowerCase()]: note },
+        keyBindings: { ...state.keyBindings, [key]: note },
       })),
       resetKeyBindings: () => set({ keyBindings: DEFAULT_KEY_BINDINGS }),
       setImportReport: (importReport) => set({ importReport }),
@@ -95,7 +95,7 @@ export const useGameStore = create<GameStore>()(
         pressedKeys: new Set(),
         keyBindings: {
           ...DEFAULT_KEY_BINDINGS,
-          ...((persisted as Partial<PersistedState>)?.keyBindings ?? {}),
+          ...migrateLegacyKeyBindings((persisted as Partial<PersistedState>)?.keyBindings),
         },
       }),
     },

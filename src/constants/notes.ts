@@ -27,64 +27,173 @@ export const noteNameToMidi = (noteName: string): number | null => {
 
 export const makeNote = (name: string, key?: string): Note => {
   const midi = noteNameToMidi(name) ?? 69;
+  const normalizedName = midiToNoteName(midi);
+
   return {
-    name: midiToNoteName(midi),
+    name: normalizedName,
     frequency: getFrequencyFromMidi(midi),
     key,
     octave: Math.floor(midi / 12) - 1,
-    isSharp: midiToNoteName(midi).includes('#'),
+    isSharp: normalizedName.includes('#'),
     midi,
   };
 };
 
-export const NOTE_OPTIONS = Array.from({ length: 61 }, (_, index) => midiToNoteName(36 + index));
+export const NOTE_OPTIONS = Array.from({ length: 73 }, (_, index) => midiToNoteName(24 + index));
 
-export const KEY_ROWS: Array<{ id: KeyBindingDefinition['row']; keys: string[] }> = [
-  { id: 'top', keys: ['q', 'w', 'e', 'r', 't', 'y', 'u', 'i', 'o', 'p'] },
-  { id: 'home', keys: ['a', 's', 'd', 'f', 'g', 'h', 'j', 'k', 'l'] },
-  { id: 'bottom', keys: ['z', 'x', 'c', 'v', 'b', 'n', 'm'] },
+const createKey = (
+  key: string,
+  label: string,
+  row: KeyBindingDefinition['row'],
+  width = 4,
+): Omit<KeyBindingDefinition, 'note'> => ({ key, label, row, width });
+
+export const KEY_ROWS: Array<{ id: KeyBindingDefinition['row']; keys: Array<Omit<KeyBindingDefinition, 'note'>> }> = [
+  {
+    id: 'number',
+    keys: [
+      createKey('Backquote', '`', 'number'),
+      createKey('Digit1', '1', 'number'),
+      createKey('Digit2', '2', 'number'),
+      createKey('Digit3', '3', 'number'),
+      createKey('Digit4', '4', 'number'),
+      createKey('Digit5', '5', 'number'),
+      createKey('Digit6', '6', 'number'),
+      createKey('Digit7', '7', 'number'),
+      createKey('Digit8', '8', 'number'),
+      createKey('Digit9', '9', 'number'),
+      createKey('Digit0', '0', 'number'),
+      createKey('Minus', '-', 'number'),
+      createKey('Equal', '=', 'number'),
+      createKey('Backspace', 'Back', 'number', 8),
+    ],
+  },
+  {
+    id: 'top',
+    keys: [
+      createKey('Tab', 'Tab', 'top', 6),
+      createKey('KeyQ', 'Q', 'top'),
+      createKey('KeyW', 'W', 'top'),
+      createKey('KeyE', 'E', 'top'),
+      createKey('KeyR', 'R', 'top'),
+      createKey('KeyT', 'T', 'top'),
+      createKey('KeyY', 'Y', 'top'),
+      createKey('KeyU', 'U', 'top'),
+      createKey('KeyI', 'I', 'top'),
+      createKey('KeyO', 'O', 'top'),
+      createKey('KeyP', 'P', 'top'),
+      createKey('BracketLeft', '[', 'top'),
+      createKey('BracketRight', ']', 'top'),
+      createKey('Backslash', '\\', 'top', 6),
+    ],
+  },
+  {
+    id: 'home',
+    keys: [
+      createKey('CapsLock', 'Caps', 'home', 7),
+      createKey('KeyA', 'A', 'home'),
+      createKey('KeyS', 'S', 'home'),
+      createKey('KeyD', 'D', 'home'),
+      createKey('KeyF', 'F', 'home'),
+      createKey('KeyG', 'G', 'home'),
+      createKey('KeyH', 'H', 'home'),
+      createKey('KeyJ', 'J', 'home'),
+      createKey('KeyK', 'K', 'home'),
+      createKey('KeyL', 'L', 'home'),
+      createKey('Semicolon', ';', 'home'),
+      createKey('Quote', "'", 'home'),
+      createKey('Enter', 'Enter', 'home', 9),
+    ],
+  },
+  {
+    id: 'bottom',
+    keys: [
+      createKey('ShiftLeft', 'Shift', 'bottom', 9),
+      createKey('KeyZ', 'Z', 'bottom'),
+      createKey('KeyX', 'X', 'bottom'),
+      createKey('KeyC', 'C', 'bottom'),
+      createKey('KeyV', 'V', 'bottom'),
+      createKey('KeyB', 'B', 'bottom'),
+      createKey('KeyN', 'N', 'bottom'),
+      createKey('KeyM', 'M', 'bottom'),
+      createKey('Comma', ',', 'bottom'),
+      createKey('Period', '.', 'bottom'),
+      createKey('Slash', '/', 'bottom'),
+      createKey('ShiftRight', 'Shift', 'bottom', 11),
+    ],
+  },
+  {
+    id: 'space',
+    keys: [createKey('Space', 'Space', 'space', 60)],
+  },
 ];
 
-export const DEFAULT_KEY_BINDINGS: Record<string, string> = {
-  z: 'C3',
-  x: 'C#3',
-  c: 'D3',
-  v: 'D#3',
-  b: 'E3',
-  n: 'F3',
-  m: 'F#3',
-  a: 'G3',
-  s: 'G#3',
-  d: 'A3',
-  f: 'A#3',
-  g: 'B3',
-  h: 'C4',
-  j: 'C#4',
-  k: 'D4',
-  l: 'D#4',
-  q: 'E4',
-  w: 'F4',
-  e: 'F#4',
-  r: 'G4',
-  t: 'G#4',
-  y: 'A4',
-  u: 'A#4',
-  i: 'B4',
-  o: 'C5',
-  p: 'C#5',
-};
+export const KEY_DEFINITIONS: Array<Omit<KeyBindingDefinition, 'note'>> = KEY_ROWS.flatMap((row) => row.keys);
 
-export const DEFAULT_KEY_DEFINITIONS: KeyBindingDefinition[] = KEY_ROWS.flatMap((row) =>
-  row.keys.map((key) => ({
-    key,
-    label: key.toUpperCase(),
-    row: row.id,
-    note: DEFAULT_KEY_BINDINGS[key],
-  })),
+export const PLAYABLE_KEY_CODES = new Set(KEY_DEFINITIONS.map((definition) => definition.key));
+
+const DEFAULT_START_MIDI = 36;
+
+export const DEFAULT_KEY_BINDINGS: Record<string, string> = KEY_DEFINITIONS.reduce<Record<string, string>>(
+  (accumulator, definition, index) => {
+    accumulator[definition.key] = midiToNoteName(DEFAULT_START_MIDI + index);
+    return accumulator;
+  },
+  {},
 );
 
+export const LEGACY_KEY_TO_CODE: Record<string, string> = {
+  z: 'KeyZ',
+  x: 'KeyX',
+  c: 'KeyC',
+  v: 'KeyV',
+  b: 'KeyB',
+  n: 'KeyN',
+  m: 'KeyM',
+  a: 'KeyA',
+  s: 'KeyS',
+  d: 'KeyD',
+  f: 'KeyF',
+  g: 'KeyG',
+  h: 'KeyH',
+  j: 'KeyJ',
+  k: 'KeyK',
+  l: 'KeyL',
+  q: 'KeyQ',
+  w: 'KeyW',
+  e: 'KeyE',
+  r: 'KeyR',
+  t: 'KeyT',
+  y: 'KeyY',
+  u: 'KeyU',
+  i: 'KeyI',
+  o: 'KeyO',
+  p: 'KeyP',
+};
+
+export const migrateLegacyKeyBindings = (bindings: Record<string, string> = {}): Record<string, string> => {
+  const migrated: Record<string, string> = {};
+
+  Object.entries(bindings).forEach(([key, note]) => {
+    const normalizedKey = LEGACY_KEY_TO_CODE[key] ?? key;
+    if (PLAYABLE_KEY_CODES.has(normalizedKey)) {
+      migrated[normalizedKey] = note;
+    }
+  });
+
+  return migrated;
+};
+
+export const DEFAULT_KEY_DEFINITIONS: KeyBindingDefinition[] = KEY_DEFINITIONS.map((definition) => ({
+  ...definition,
+  note: DEFAULT_KEY_BINDINGS[definition.key],
+}));
+
 export const KEYBOARD_MAPPING: Record<string, Note> = Object.fromEntries(
-  Object.entries(DEFAULT_KEY_BINDINGS).map(([key, note]) => [key, makeNote(note, key.toUpperCase())]),
+  DEFAULT_KEY_DEFINITIONS.map((definition) => [
+    definition.key,
+    makeNote(definition.note, definition.label),
+  ]),
 );
 
 export const NOTES_ARRAY = Object.values(KEYBOARD_MAPPING).sort((a, b) => a.frequency - b.frequency);
