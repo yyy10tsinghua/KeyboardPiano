@@ -11,14 +11,15 @@ interface PianoKeyboardProps {
 
 export const PianoKeyboard = ({ keyBindings, pressedKeys, onPress, onRelease }: PianoKeyboardProps) => {
   return (
-    <div className="w-full select-none space-y-2 rounded-lg border border-white/10 bg-black/20 p-3 shadow-2xl shadow-black/30">
+    <div className="w-full select-none space-y-1.5 rounded-lg border border-white/10 bg-black/20 p-2 shadow-2xl shadow-black/30">
       {KEY_ROWS.map((row) => (
         <div
           key={row.id}
-          className="grid gap-2"
+          className="grid gap-1.5"
           style={{ gridTemplateColumns: 'repeat(60, minmax(0, 1fr))' }}
         >
           {row.keys.map((definition) => {
+            const width = definition.width ?? 4;
             const note = keyBindings[definition.key] ?? '--';
             const midi = noteNameToMidi(note);
             const isSharp = note.includes('#');
@@ -32,8 +33,8 @@ export const PianoKeyboard = ({ keyBindings, pressedKeys, onPress, onRelease }: 
                 isPressed={pressedKeys.has(definition.key)}
                 onPress={() => onPress(definition.key)}
                 onRelease={() => onRelease(definition.key)}
-                className={cn((definition.width ?? 4) > 4 && 'px-1')}
-                style={{ gridColumn: `span ${definition.width ?? 4}` }}
+                className={cn(width > 4 && 'px-2')}
+                style={{ gridColumn: `span ${width}`, aspectRatio: `${width} / 4` }}
               />
             );
           })}

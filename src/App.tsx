@@ -126,11 +126,12 @@ const ImportReport = ({ report }: { report: ImportValidation | null }) => {
 
 function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const backgroundAutoStartRef = useRef(false);
   const activeNotesRef = useRef<Record<string, string[]>>({});
   const currentSongRef = useRef<Song | null>(null);
   const currentEventIndexRef = useRef(0);
   const keyBindingsRef = useRef(DEFAULT_KEY_BINDINGS);
-  const [backgroundEnabled, setBackgroundEnabled] = useState(false);
+  const [backgroundEnabled, setBackgroundEnabled] = useState(Boolean(window.keyMuse));
   const [backgroundAvailable, setBackgroundAvailable] = useState(Boolean(window.keyMuse));
   const [backgroundError, setBackgroundError] = useState('');
 
@@ -277,7 +278,19 @@ function App() {
       setBackgroundError(status.error ?? '');
     };
 
-    window.keyMuse.getBackgroundListening().then(applyStatus).catch((error) => {
+    const syncBackgroundStatus = async () => {
+      const status = await window.keyMuse.getBackgroundListening();
+      if (!backgroundAutoStartRef.current) {
+        backgroundAutoStartRef.current = true;
+        if (!status.enabled) {
+          applyStatus(await window.keyMuse.setBackgroundListening(true));
+          return;
+        }
+      }
+      applyStatus(status);
+    };
+
+    syncBackgroundStatus().catch((error) => {
       setBackgroundAvailable(false);
       setBackgroundError(error instanceof Error ? error.message : '无法读取后台监听状态。');
     });
@@ -416,7 +429,7 @@ function App() {
           </div>
         </header>
 
-        <main className="grid flex-1 grid-cols-1 gap-4 overflow-hidden py-4 xl:grid-cols-[300px_minmax(0,1fr)_340px]">
+        <main className="workbench-grid grid flex-1 gap-4 overflow-hidden py-4">
           <aside className="min-h-0 rounded-lg border border-white/10 bg-slate-950/72 p-4">
             <div className="mb-4 flex items-center justify-between">
               <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">

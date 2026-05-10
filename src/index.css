@@ -43,6 +43,16 @@ input {
   background-size: 44px 44px, 44px 44px, 100% 100%;
 }
 
+.workbench-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1280px) {
+  .workbench-grid {
+    grid-template-columns: 300px minmax(0, 1fr) 340px;
+  }
+}
+
 .song-scroll::-webkit-scrollbar,
 aside::-webkit-scrollbar {
   width: 8px;

@@ -32,7 +32,7 @@ export const PianoKey = ({ keyboardKey, note, isPressed, isSharp, onPress, onRel
       onPointerCancel={() => onRelease(keyboardKey)}
       whileTap={{ y: 3 }}
       className={cn(
-        'relative flex h-16 min-w-0 flex-col items-center justify-between rounded-md border px-2 py-2 text-left transition focus:outline-none focus:ring-2 focus:ring-teal-300/70 md:h-20',
+        'relative flex min-w-0 flex-col items-center justify-center gap-1 overflow-hidden rounded-md border px-1.5 py-1 text-center transition focus:outline-none focus:ring-2 focus:ring-teal-300/70',
         isSharp
           ? 'border-slate-700 bg-slate-950 text-slate-100 shadow-inner shadow-black/60'
           : 'border-white/15 bg-slate-100 text-slate-950 shadow-inner shadow-white/60',
@@ -41,8 +41,8 @@ export const PianoKey = ({ keyboardKey, note, isPressed, isSharp, onPress, onRel
         className,
       )}
     >
-      <span className="max-w-full truncate text-[10px] font-semibold uppercase tracking-normal opacity-70">{keyboardKey}</span>
-      <span className="max-w-full truncate text-sm font-semibold leading-none md:text-base">{note}</span>
+      <span className="max-w-full truncate text-[9px] font-semibold uppercase leading-none tracking-normal opacity-70 md:text-[10px]">{keyboardKey}</span>
+      <span className="max-w-full truncate text-[11px] font-semibold leading-none md:text-xs">{note}</span>
     </motion.button>
   );
 };

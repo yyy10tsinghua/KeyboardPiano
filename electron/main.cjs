@@ -4,6 +4,10 @@ const path = require('node:path');
 let mainWindow = null;
 let globalKeyboard = null;
 let globalKeyboardEnabled = false;
+let globalKeyboardAvailable = true;
+let globalKeyboardError = '';
+
+const DEFAULT_BACKGROUND_LISTENING = true;
 
 const GLOBAL_KEY_TO_CODE = {
   BACKTICK: 'Backquote',
@@ -44,8 +48,14 @@ const sendBackgroundStatus = (payload) => {
   mainWindow?.webContents.send('keymuse:background-status', payload);
 };
 
+const getBackgroundStatus = () => ({
+  enabled: globalKeyboardEnabled,
+  available: globalKeyboardAvailable,
+  ...(globalKeyboardError ? { error: globalKeyboardError } : {}),
+});
+
 const startGlobalKeyboard = async () => {
-  if (globalKeyboardEnabled) return { enabled: true, available: true };
+  if (globalKeyboardEnabled) return getBackgroundStatus();
 
   try {
     const { GlobalKeyboardListener } = require('node-global-key-listener');
@@ -55,7 +65,9 @@ const startGlobalKeyboard = async () => {
         serverPath: getKeyServerPath(),
         onError: (code) => {
           globalKeyboardEnabled = false;
-          sendBackgroundStatus({ enabled: false, available: false, error: `全局键盘监听已停止：${code}` });
+          globalKeyboardAvailable = false;
+          globalKeyboardError = `全局键盘监听已停止：${code}`;
+          sendBackgroundStatus(getBackgroundStatus());
         },
       },
     });
@@ -69,19 +81,19 @@ const startGlobalKeyboard = async () => {
     });
 
     globalKeyboardEnabled = true;
-    const status = { enabled: true, available: true };
+    globalKeyboardAvailable = true;
+    globalKeyboardError = '';
+    const status = getBackgroundStatus();
     sendBackgroundStatus(status);
     return status;
   } catch (error) {
     globalKeyboardEnabled = false;
+    globalKeyboardAvailable = false;
+    globalKeyboardError = error instanceof Error ? error.message : '无法启动全局键盘监听。';
     globalKeyboard?.kill?.();
     globalKeyboard = null;
 
-    const status = {
-      enabled: false,
-      available: false,
-      error: error instanceof Error ? error.message : '无法启动全局键盘监听。',
-    };
+    const status = getBackgroundStatus();
     sendBackgroundStatus(status);
     return status;
   }
@@ -89,9 +101,11 @@ const startGlobalKeyboard = async () => {
 
 const stopGlobalKeyboard = () => {
   globalKeyboardEnabled = false;
+  globalKeyboardAvailable = true;
+  globalKeyboardError = '';
   globalKeyboard?.kill?.();
   globalKeyboard = null;
-  const status = { enabled: false, available: true };
+  const status = getBackgroundStatus();
   sendBackgroundStatus(status);
   return status;
 };
@@ -136,12 +150,12 @@ ipcMain.handle('keymuse:set-background-listening', async (_event, enabled) => {
 });
 
 ipcMain.handle('keymuse:get-background-listening', () => ({
-  enabled: globalKeyboardEnabled,
-  available: true,
+  ...getBackgroundStatus(),
 }));
 
 app.whenReady().then(() => {
   createWindow();
+  if (DEFAULT_BACKGROUND_LISTENING) startGlobalKeyboard();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
