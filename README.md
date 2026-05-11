@@ -1,11 +1,103 @@
 # KeyMuse Studio
 
+<p align="right">
+	Language: <a href="#english">English</a> | <a href="#chinese">中文</a>
+</p>
+
+![KeyMuse Studio UI](docs/keymuse-studio-ui.png)
+
+<a id="english"></a>
+<details open>
+<summary><strong>English</strong></summary>
+
+KeyMuse Studio is a desktop app for playing piano with your computer keyboard. It supports two core modes:
+
+- Guided mode: select a built-in song or import a MIDI file, then any key triggers the next melody note or chord.
+- Pro mode: each keyboard key maps to a fixed piano pitch, supports multi-key chords, and allows custom pitch mapping for each key.
+
+## Features
+
+- 10 built-in songs, including single-note melodies and chord passages.
+- Import `.mid` / `.midi` files.
+- Validates the Standard MIDI File header, tracks, ticks-per-beat resolution, usable note count, percussion channel, event scale, and chord density during import.
+- Tone.js PolySynth playback with simultaneous polyphony.
+- Full main keyboard mapping: number row, letters, common punctuation, Backspace, Tab, Caps, Enter, Shift, and Space. Numpad is not included.
+- Custom key mappings are saved locally and visualized in the UI with a complete main keyboard layout.
+- Desktop version enables background play by default, so keys can still trigger sound while typing or coding in other apps. It can be turned off in the UI.
+- Electron + electron-builder desktop packaging configuration.
+
+Background play uses system-level key events. It only passes physical key codes to the app for sound playback and does not save typed content. The feature is enabled by default in the desktop app.
+Because background play depends on a Windows global keyboard listener service, some security software may warn about potential risk when the app is compressed or distributed. For official releases, code signing is recommended, with release notes explaining why this permission is needed.
+
+## Development
+
+```bash
+npm install
+npm run dev
+```
+
+## Web Build
+
+```bash
+npm run build
+npm run preview
+```
+
+## Desktop Run and Distribution
+
+Development preview with the desktop shell:
+
+```bash
+npm run desktop
+```
+
+Create Windows installer and portable builds:
+
+```bash
+npm run dist:win
+```
+
+Build output is written to `release/`. The currently verified no-install distribution directory is:
+
+- `release/win-unpacked/`: run `KeyMuse Studio.exe` inside this folder.
+
+If you want to distribute it as a zip, allow the global keyboard listener service file in your security software first, then compress `release/win-unpacked/` into a zip file. Current Windows security components may block `WinKeyServer.exe`; it is the local keyboard listener service required by background play.
+
+The `dist:win` configuration also includes these electron-builder targets, which are generated when the full build completes:
+
+- `KeyMuse Studio-Setup-1.0.0-x64.exe`: Windows installer.
+- `KeyMuse Studio-Portable-1.0.0-x64.exe`: single-file portable build.
+
+If Electron or electron-builder helper binaries download slowly from GitHub, set mirror sources in PowerShell first:
+
+```powershell
+$env:ELECTRON_MIRROR='https://npmmirror.com/mirrors/electron/'
+$env:ELECTRON_BUILDER_BINARIES_MIRROR='https://npmmirror.com/mirrors/electron-builder-binaries/'
+npm run dist:win
+```
+
+For cross-platform packaging, run:
+
+```bash
+npm run dist
+```
+
+## MIDI Import Tips
+
+- Prefer MIDI files with a clear main melody track.
+- Large orchestral or densely arranged MIDI files can be imported, but guided playback may contain many events and feel long in practice.
+- MIDI channel 10 is usually percussion and is ignored during import.
+
+</details>
+
+<a id="chinese"></a>
+<details>
+<summary><strong>中文</strong></summary>
+
 KeyMuse Studio 是一款键盘演奏桌面应用。它支持两种核心玩法：
 
 - 跟弹模式：选择内置曲目或导入 MIDI 文件后，任意按键都会触发下一步旋律或和弦。
 - 专业模式：每个键盘按键映射到固定钢琴音阶，支持多键同时按下形成和弦，也可自定义每个键位的音高。
-
-![KeyMuse Studio 主界面](docs/keymuse-studio-ui.png)
 
 ## 功能
 
@@ -79,3 +171,5 @@ npm run dist
 - 优先使用主旋律轨道清晰的 MIDI 文件。
 - 大型交响或密集编曲可以导入，但跟弹事件会很多，实际演奏体验可能偏长。
 - MIDI 第 10 通道通常是打击乐，导入时会被忽略。
+
+</details>
